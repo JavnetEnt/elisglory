@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+
+
+model User {
+  id             String     @id @default(cuid())
+  role           UserRole
+  name           String
+  email          String?    @unique
+  phone          String?
+  admissionNo    String?    @unique
+  staffId        String?    @unique
+  staffTitle     String?
+  avatarUrl      String?    // <-- Passport photograph (base64 data URL or image path)
+  passwordHash   String
+  createdAt      DateTime   @default(now())
+
+  studentProfile Student?
+  teacherClasses ClassArm[]
+}
+
+model ClassArm {
+  id               String     @id @default(cuid())
+  name             String     @unique
+  level            String
+  term             String     @default("First Term 2026/2027")
+  resultsPublished Boolean    @default(false)
+
+  teacherId        String?
+  teacher          User?      @relation(fields: [teacherId], references: [id])
+
+  students         Student[]
+  homeworks        Homework[]
+}
+
+model Student {
+  id          String       @id @default(cuid())
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  classArmId  String
+  classArm    ClassArm     @relation(fields: [classArmId], references: [id])
+
+  totalBill   Int          @default(75000)
+  amountPaid  Int          @default(0)
+
+  scores      Score[]
+  attendances Attendance[]
+  termReports TermReport[]
+}
+
+model Score {
+  id            String   @id @default(cuid())
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  subject       String
+  term          String   @default("First Term 2026/2027")
+  ca1           Int      @default(0)
+  ca2           Int      @default(0)
+  exam          Int      @default(0)
+  teacherRemark String?
+
+  updatedAt     DateTime @updatedAt
+
+  @@unique([studentId, subject, term])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date      String   // Stored as "YYYY-MM-DD" (e.g. "2026-12-05")
+  present   Boolean  @default(true)
+  remark    String?  // Optional e.g. "Late", "Excused", "Sick"
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, date])
+}
+
+model Homework {
+  id         String   @id @default(cuid())
+  classArmId String
+  classArm   ClassArm @relation(fields: [classArmId], references: [id], onDelete: Cascade)
+  subject    String
+  title      String
+  dueDate    String
+  createdAt  DateTime @default(now())
+}
+
+model PtaMinute {
+  id          String   @id @default(cuid())
+  title       String
+  badge       String   @default("PTA Minutes")
+  summary     String
+  resolutions String[]
+  meetingDate String
+  createdAt   DateTime @default(now())
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+model AdmissionApplication {
+  id              String            @id @default(cuid())
+  childName       String
+  dateOfBirth     String
+  gender          String
+  applyingClass   String
+  previousSchool  String?
+  parentName      String
+  parentPhone     String
+  parentEmail     String?
+  address         String
+  passportUrl     String?           // <-- Uploaded child passport photo
+  status          ApplicationStatus @default(PENDING)
+  generatedAdmNo  String?
+  createdAt       DateTime          @default(now())
+}
+
+model PaymentTransaction {
+  id          String   @id @default(cuid())
+  reference   String   @unique
+  studentId   String
+  amountNaira Int
+  status      String   @default("SUCCESS")
+  createdAt   DateTime @default(now())
+}
+
+model TermReport {
+  id            String   @id @default(cuid())
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  term          String   // e.g. "First Term 2026/2027", "Second Term 2026/2027", "Third Term 2026/2027"
+  teacherRemark String?
+  hmRemark      String?
+  promotedTo    String?
+  updatedAt     DateTime @updatedAt
+
+  @@unique([studentId, term])
+}
